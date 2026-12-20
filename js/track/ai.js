@@ -33,5 +33,6 @@ GC.ai = (function () {
     available: !!base,
     decompose: (goal) => call('decompose', { goal }),
     judge: (payload) => call('judge', payload),
+    advise: (payload) => call('advise', payload),
   };
 })();

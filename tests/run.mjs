@@ -7,7 +7,7 @@ import worker from '../worker/worker.js';
 
 const ctx = vm.createContext({ console });
 ctx.window = ctx;
-for (const f of ['config', 'utils', 'calc', 'track/config', 'track/rules', 'track/logic', 'storage', 'track/store', 'track/examples']) {
+for (const f of ['config', 'utils', 'calc', 'track/config', 'track/rules', 'track/logic', 'track/resources', 'track/suggest', 'storage', 'track/store', 'track/examples']) {
   vm.runInContext(readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8'), ctx);
 }
 const { GC } = ctx;
@@ -139,6 +139,54 @@ await test('目標文字對得到規定，且不亂配', () => {
   assert.equal(T.matchRules('成為懂數據分析的資管系學生').length, 0);
 });
 
+console.log('延伸建議');
+const sug = (i, track = {}, day = now, res = { status: 'gap' }) => T.suggest(i, res, { industry: '', ...track }, day);
+const toeic = ind({ type: 'number', metric: 'toeic', target: 800 });
+const intern = ind({ type: 'sum', categories: ['intern'], unit: 'months', target: 2 });
+await test('多益只列半年內還能報名的場次，並顯示報名狀態', () => {
+  assert.deepEqual([...T.toeicSessions(now)], ['2027/1/31（報名到 1/15）', '2027/2/21（報名到 2/5）', '2027/3/7（12/25 開放報名）']);
+  assert.match(T.toeicSessions(new Date(2027, 0, 20))[0], /追加報名到 1\/25/);
+  assert.match(T.toeicSessions(new Date(2027, 0, 26))[0], /^2027\/2\/21/);
+});
+await test('場次全過期時改成請使用者查官網', () => assert.match(sug(toeic, {}, new Date(2028, 5, 1)).items[0].text, /請到官網查/));
+await test('場次資料前後順序合理', () => GC.resources.TOEIC_DATES.forEach((s) => assert.ok(s.open < s.close && s.close < s.late && s.late < s.date, s.date)));
+await test('已達成的不給建議，其他最多 3 個', () => {
+  assert.equal(sug(toeic, {}, now, { status: 'met' }).items.length, 0);
+  assert.equal(sug(ind({ type: 'sum', categories: ['project', 'research', 'contest', 'service'], unit: 'count', target: 9 })).items.length, 3);
+});
+await test('過期的活動會自動隱藏', () => {
+  const c = ind({ type: 'sum', categories: ['contest'], unit: 'count', target: 1 });
+  const has = (d) => sug(c, {}, d).items.some((x) => x.title.includes('Agenthon'));
+  assert.equal(has(now), true);
+  assert.equal(has(new Date(2027, 2, 1)), false);
+});
+await test('實習沒選產業先請他選，選了就帶關鍵字', () => {
+  assert.equal(sug(intern).items[0].links.length, 0);
+  const x = sug(intern, { industry: 'uiux' }).items[0];
+  assert.ok(x.links.some(([n, u]) => n === '104' && u.endsWith(encodeURIComponent('UI UX 實習'))));
+});
+await test('交換的每個待辦都有對應步驟', () => {
+  const list = T.fromRule(GC.rules.find((r) => r.id === 'x-nccu'));
+  assert.match(sug(list[2]).items[0].title, /計畫書/);
+  assert.ok(list.every((x) => sug(x).items.some((i) => i.links.some(([, u]) => u.includes('outbound.nccu')) )));
+});
+await test('AI 給網址、日期、書名或清單外的活動都會被拿掉', () => {
+  const go = (r) => T.checkAdvice({ items: [{ id: 'I1', action: '', picks: [], skills: [], keyword: '', ...r }] }, [intern], 'uiux', now)[intern.id];
+  for (const action of ['去 https://a.b 報名', '3 月 5 日前投稿', '2027/3/5 截止', '讀《設計的心理學》']) assert.equal(go({ action }), undefined, action);
+  assert.deepEqual([...go({ action: '先整理一件作品', picks: ['假競賽', 'bhuntr'] }).picks], ['bhuntr']);
+});
+await test('換了產業，舊的 AI 建議就不再顯示', () => {
+  const advice = T.checkAdvice({ items: [{ id: 'I1', action: '先整理作品', picks: [], skills: ['Figma'], keyword: 'UI 實習' }] }, [intern], 'uiux', now)[intern.id];
+  const i = { ...intern, advice };
+  assert.equal(sug(i, { industry: 'uiux' }).action, '先整理作品');
+  assert.equal(sug(i, { industry: 'data' }).action, '');
+});
+await test('請 AI 建議時不會送出成績和經歷', () => {
+  const t = GC.loadExample('mis');
+  const body = JSON.stringify(T.buildAdviseRequest(T.summarize(t.indicators, t.records, [], now).results, t, now).payload);
+  assert.ok(!body.includes('66') && !body.includes('咖啡店'));
+});
+
 console.log('成績試算');
 await test('學分加權平均與考試反推', () => {
   const C = [
@@ -178,6 +226,8 @@ await test('超長目標截到 200 字', async () => { await hit('decompose', { 
 await test('空目標、壞 JSON、型別不對都回 400', async () => {
   for (const b of [{ goal: '  ' }, '{壞', 'null', { goal: 5 }]) assert.equal((await hit('decompose', b))[0], 400);
   for (const b of [{ indicators: [], records: [] }, { indicators: 'x', records: {} }]) assert.equal((await hit('judge', b))[0], 400);
+  assert.equal((await hit('advise', { items: [], catalog: [] }))[0], 400);
+  assert.equal((await hit('advise', { items: [{ id: 'I1', name: 'a' }], catalog: [] }))[0], 200);
 });
 await test('別的網站不能用', async () => assert.equal((await hit('decompose', { goal: '成為老師' }, { origin: 'https://evil.test' }))[0], 403));
 await test('沒設定 key 會明講', async () => assert.deepEqual(await hit('decompose', { goal: '成為老師' }, { env: { ...env, GROQ_API_KEY: '' } }), [500, { error: 'no_key' }]));

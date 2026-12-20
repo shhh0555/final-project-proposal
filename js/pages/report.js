@@ -9,7 +9,19 @@ GC.pages.report = {
     const cfg = GC.trackConfig;
     const T = GC.track;
     let message = '';
-    let busy = false;
+    let busy = '';   // 正在等哪一個 AI：judge 或 advise
+
+    function nextSteps(ind, res) {
+      const s = T.suggest(ind, res, app.track);
+      if (!s.items.length && !s.action) return '';
+      const link = ([name, url]) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(name)}</a>`;
+      const industry = `<label class="override sub">產業方向 <select class="select select--auto" data-industry><option value="">請選擇</option>
+        ${Object.entries(GC.resources.INDUSTRIES).map(([k, v]) => `<option value="${k}" ${k === app.track.industry ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</select></label>`;
+      return `<section class="next no-print"><h4>下一步可以做什麼</h4>
+        ${s.action ? `<p class="flush">${esc(s.action)} ${GC.components.statusTag('AI 建議')}</p>` : ''}
+        <ul class="next__list">${s.items.map((x) => `<li><b>${esc(x.title)}</b><br>${esc(x.text)}
+          ${x.links.length ? `<span class="next__links">${x.links.map(link).join('')}</span>` : ''}${x.pickIndustry ? industry : ''}</li>`).join('')}</ul></section>`;
+    }
 
     function card({ ind, res }) {
       const st = cfg.STATUS[res.status];
@@ -34,6 +46,7 @@ GC.pages.report = {
         ${res.missing ? `<p class="flush"><b>還缺：</b>${esc(res.missing)}</p>` : ''}
         ${res.note ? `<p class="note">${esc(res.note)}</p>` : ''}
         ${res.stale ? '<p class="note warn">紀錄或標準改過了，這個判定可能過時，建議重新判定。</p>' : ''}
+        ${nextSteps(ind, res)}
         <div class="result__foot"><span class="sub">${by}｜${esc(cfg.SOURCES[ind.source])}${ind.sourceUrl ? `（<a href="${esc(ind.sourceUrl)}" target="_blank" rel="noopener">${esc(ind.sourceYear)}</a>）` : ''}</span>
           <span class="no-print">${control}</span></div>
       </article>`;
@@ -51,6 +64,7 @@ GC.pages.report = {
       const open = s.results.filter((x) => x.res.status !== 'met');
       const exps = t.records.filter((r) => r.kind === 'exp').sort((a, b) => String(b.start).localeCompare(String(a.start)));
       const quality = t.indicators.filter((x) => x.type === 'quality').length;
+      const adviseCount = T.buildAdviseRequest(s.results, t).inds.length;
       const sent = T.aiRecords(t.records).length;
 
       view.innerHTML = `
@@ -62,12 +76,15 @@ GC.pages.report = {
           <p>${open.length ? `還沒完成：${open.map((x) => esc(x.ind.name)).join('、')}` : '每一項都達成了。'}</p>
         </div>
         ${quality ? `<div class="judge no-print">
-          <button class="btn btn--primary" type="button" id="judge" ${busy || !GC.ai.available || !exps.length ? 'disabled' : ''}>${busy ? 'AI 判定中…' : s.pending ? `請 AI 判定（${s.pending} 項待判定）` : '重新判定'}</button>
+          <button class="btn btn--primary" type="button" id="judge" ${busy || !GC.ai.available || !exps.length ? 'disabled' : ''}>${busy === 'judge' ? 'AI 判定中…' : s.pending ? `請 AI 判定（${s.pending} 項待判定）` : '重新判定'}</button>
           <p class="note">${GC.ai.available
             ? `會把 ${quality} 項質性標準和 ${sent} 筆經歷${exps.length > sent ? `（共 ${exps.length} 筆，只送最近的）` : ''}送到 AI 服務（Groq）。你的目標原文和成績不會送出。`
             : '這個版本還沒接上 AI，可以在每一項用「我的判斷」自己決定。'}</p></div>` : ''}
         <div id="msg" role="status">${message ? `<div class="alert">${esc(message)}</div>` : ''}</div>
         <h2>逐項結果</h2>
+        ${adviseCount && GC.ai.available ? `<div class="advise no-print"><button class="btn" type="button" id="advise" ${busy ? 'disabled' : ''}>${busy === 'advise' ? 'AI 想建議中…' : '請 AI 給更貼近我的建議'}</button>
+          <p class="note">會送出 ${adviseCount} 項未達成指標的名稱、缺少的證據和產業方向，不含經歷和成績。</p></div>` : ''}
+        ${open.length ? `<p class="note no-print">日期和連結查證於 ${esc(GC.resources.CHECKED)}，報名前請以官方頁面為準。</p>` : ''}
         <div class="stack">${s.results.map(card).join('')}</div>
         ${exps.length ? `<h2>經歷總覽</h2><div class="card tbl-scroll"><table><thead><tr><th>時間</th><th>經歷</th><th>內容</th></tr></thead><tbody>
           ${exps.map((r) => `<tr><td class="nowrap">${esc([r.start, r.end].filter(Boolean).join(' 到 ') || '–')}</td>
@@ -88,7 +105,7 @@ GC.pages.report = {
     async function judge() {
       const t = app.track;
       const req = T.buildJudgeRequest(t.indicators, t.records);
-      busy = true;
+      busy = 'judge';
       message = '';
       draw();
       try {
@@ -104,13 +121,34 @@ GC.pages.report = {
       } catch (err) {
         message = err.message;
       }
-      busy = false;
+      busy = '';
+      if (view.isConnected) draw();
+    }
+
+    async function advise() {
+      const t = app.track;
+      const { results } = T.summarize(t.indicators, t.records, app.state.courses);
+      const industry = t.industry;
+      const req = T.buildAdviseRequest(results, t);
+      busy = 'advise';
+      message = '';
+      draw();
+      try {
+        const advice = T.checkAdvice(await GC.ai.advise(req.payload), req.inds, industry);
+        app.track.indicators.forEach((x) => { if (advice[x.id]) x.advice = advice[x.id]; });
+        app.saveTrack();
+        if (!Object.keys(advice).length) message = 'AI 這次沒有給出可用的建議，可以再試一次。';
+      } catch (err) {
+        message = err.message;
+      }
+      busy = '';
       if (view.isConnected) draw();
     }
 
     view.addEventListener('click', (e) => {
       const id = e.target.id;
       if (id === 'judge') judge();
+      if (id === 'advise') advise();
       if (id === 'print') window.print();
       if (id === 'export') GC.trackStore.exportAll(app.track, app.state);
       if (id === 'clear' && confirm('會清掉目標、紀錄和成績試算的所有資料，而且無法復原。\n確定嗎？（建議先下載備份）')) {
@@ -137,6 +175,12 @@ GC.pages.report = {
           if (box) box.scrollIntoView({ block: 'center' });
           else alert(message);
         });
+        return;
+      }
+      if ('industry' in e.target.dataset) {
+        app.track.industry = e.target.value;
+        app.saveTrack();
+        draw();
         return;
       }
       const ind = app.track.indicators.find((x) => x.id === e.target.closest('[data-id]')?.dataset.id);

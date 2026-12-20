@@ -4,7 +4,7 @@ window.GC = window.GC || {};
 GC.trackStore = (function () {
   const { STORAGE_KEY, DATA_VERSION, GOAL_MAX } = GC.trackConfig;
 
-  const empty = () => ({ version: DATA_VERSION, goal: '', indicators: [], records: [], demo: '' });
+  const empty = () => ({ version: DATA_VERSION, goal: '', indicators: [], records: [], demo: '', industry: '' });
 
   function migrate(d) {
     if (!d || typeof d !== 'object' || !Array.isArray(d.indicators) || !Array.isArray(d.records)) {
@@ -15,6 +15,7 @@ GC.trackStore = (function () {
       ...empty(),
       goal: String(d.goal || '').slice(0, GOAL_MAX),
       demo: String(d.demo || ''),
+      industry: GC.resources.INDUSTRIES[d.industry] ? d.industry : '',
       indicators: d.indicators
         .map((x) => GC.track.normalizeIndicator(x, GC.trackConfig.SOURCES[x && x.source] ? x.source : 'user')).filter(Boolean),
       records: d.records.map(GC.track.normalizeRecord).filter(Boolean),

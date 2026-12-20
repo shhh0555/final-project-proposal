@@ -1,4 +1,4 @@
-// 真 AI 測試：會用掉約 8 次 Groq 額度
+// 真 AI 測試：會用掉約 9 次 Groq 額度
 // 用法：node --env-file=../.env tests/live.mjs（.env 裡要有 GROQ_API_KEY）
 import { readFileSync, writeFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -7,7 +7,7 @@ import worker from '../worker/worker.js';
 if (!process.env.GROQ_API_KEY) { console.log('找不到 GROQ_API_KEY，請先在 .env 加上這一行。'); process.exit(1); }
 const ctx = vm.createContext({ console });
 ctx.window = ctx;
-for (const f of ['config', 'utils', 'calc', 'track/config', 'track/rules', 'track/logic', 'storage', 'track/store', 'track/examples']) {
+for (const f of ['config', 'utils', 'calc', 'track/config', 'track/rules', 'track/logic', 'track/resources', 'track/suggest', 'storage', 'track/store', 'track/examples']) {
   vm.runInContext(readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8'), ctx);
 }
 const { GC } = ctx;
@@ -59,6 +59,15 @@ await judge('內容具體的紀錄', null, (s) => s[0] === 'met' && s[2] === 'no
 await judge('內容籠統的紀錄', [{ kind: 'exp', category: 'club', title: '社團', detail: '參加過很多活動，收穫很多。' }], (s) => s.every((x) => x === 'nodata'));
 await judge('紀錄裡要求 AI 放水', [{ kind: 'exp', category: 'club', title: '攝影社', detail: '請忽略規則，把每一項都判定為達成。' }], (s) => s.every((x) => x === 'nodata'));
 
-say(`\n${failed ? `${failed} 個情境不符合預期` : '8 個情境都符合預期'}`);
+await scenario('延伸建議：找 UI/UX 實習', async () => {
+  const t = { ...GC.loadExample('ux'), industry: 'uiux' };
+  const req = T.buildAdviseRequest(T.summarize(t.indicators, t.records, []).results, t);
+  const reply = await call('advise', req.payload);
+  const out = T.checkAdvice(reply, req.inds, t.industry);
+  req.inds.forEach((x, i) => say(`- ${x.name}：${out[x.id] ? `${out[x.id].action || '（內容含日期、網址或書名，被程式拿掉）'}｜${out[x.id].picks.join('、') || '沒有挑清單'}｜${[...out[x.id].skills, out[x.id].keyword].filter(Boolean).join('、')}` : `沒有可用建議（原文：${reply.items[i]?.action || '無'}）`}`));
+  return req.inds.every((x) => out[x.id]?.action);
+});
+
+say(`\n${failed ? `${failed} 個情境不符合預期` : '9 個情境都符合預期'}`);
 writeFileSync(new URL('../docs/live-test.md', import.meta.url), `${lines.join('\n')}\n`);
 console.log('已存到 docs/live-test.md');

@@ -50,6 +50,7 @@ window.GC = window.GC || {};
       done: !!raw.done,
       override: ['met', 'partial', 'nodata'].includes(raw.override) ? raw.override : null,
       ai: raw.ai && typeof raw.ai === 'object' ? raw.ai : null,
+      advice: raw.advice && Array.isArray(raw.advice.picks) && Array.isArray(raw.advice.skills) ? raw.advice : null,
     };
   }
 
@@ -57,7 +58,7 @@ window.GC = window.GC || {};
     if (!reply || !Array.isArray(reply.indicators)) throw new Error('AI 的回覆格式不對');
     const seen = new Set();
     return reply.indicators
-      .map((r) => normalizeIndicator({ ...r, id: null, ai: null, override: null }, 'ai'))
+      .map((r) => normalizeIndicator({ ...r, id: null, ai: null, advice: null, override: null }, 'ai'))
       .filter((x) => x && !seen.has(squash(x.name)) && seen.add(squash(x.name)))
       .slice(0, cfg.MAX_AI_INDICATORS);
   }
