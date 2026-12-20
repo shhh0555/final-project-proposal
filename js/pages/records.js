@@ -36,7 +36,6 @@ GC.pages.records = {
           <div class="field"><label for="title">名稱</label><input class="input" id="title" name="title" maxlength="60" placeholder="例如 偏鄉小學課輔" value="${esc(r.title)}"></div>
           <div class="field"><label for="category">類別</label><select class="select" id="category" name="category">${options(cfg.CATEGORIES, r.category || 'project')}</select></div>
           <div class="field"><label for="role">你的角色</label><input class="input" id="role" name="role" maxlength="40" placeholder="例如 國語科老師" value="${esc(r.role)}"></div>
-          <div class="field"><label for="hours">總時數（選填）</label><input class="input" id="hours" name="hours" type="number" min="0" step="any" value="${esc(r.hours)}"></div>
           ${month('start', '開始月份', r.start)}${month('end', '結束月份（進行中可空白）', r.end)}
           <div class="field field--full"><label for="detail">具體做了什麼</label>
             <textarea class="input" id="detail" name="detail" rows="3" maxlength="${cfg.DETAIL_MAX}" placeholder="做了什麼、用什麼方法、產出什麼結果">${esc(r.detail)}</textarea>
@@ -65,7 +64,7 @@ GC.pages.records = {
         const head = r.kind === 'exp' ? r.title : r.metric === 'course_score' ? r.title : m.label;
         const tags = r.kind === 'exp' ? cfg.CATEGORIES[r.category] : '成績';
         const meta = r.kind === 'exp'
-          ? [r.role, [r.start, r.end].filter(Boolean).join(' 到 '), r.hours ? `${r.hours} 小時` : ''].filter(Boolean).join('，')
+          ? [r.role, [r.start, r.end].filter(Boolean).join(' 到 ')].filter(Boolean).join('，')
           : [`${r.value}${m.unit ? ` ${m.unit}` : ''}`, r.start].filter(Boolean).join('，');
         return `<div class="card" data-id="${esc(r.id)}">
           <div class="course-form__head"><span><b>${esc(head)}</b> ${GC.components.statusTag(tags)}</span>
@@ -89,7 +88,6 @@ GC.pages.records = {
       const draft = {
         ...d, kind, title: (d.title || '').trim(), start: d.start || '', end: d.end || '',
         value: d.value === '' || d.value == null ? null : Number(d.value),
-        hours: d.hours === '' || d.hours == null ? null : Number(d.hours),
       };
       const err = T.validateRecord(draft);
       if (err) { $('#err').innerHTML = `<div class="alert">${esc(err)}</div>`; return; }

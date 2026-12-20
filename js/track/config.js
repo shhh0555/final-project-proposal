@@ -16,7 +16,7 @@ GC.trackConfig = {
 
   TYPES: {
     number: { label: '數字型', judge: '程式計算', hint: '有明確分數或排名' },
-    sum: { label: '累積型', judge: '程式加總', hint: '時數或次數慢慢累積' },
+    sum: { label: '累積型', judge: '程式加總', hint: '月數或次數慢慢累積' },
     quality: { label: '質性型', judge: 'AI 判定', hint: '要看做了什麼、做到什麼程度' },
     manual: { label: '待辦型', judge: '自己確認', hint: '備審資料、面談這類要自己準備的' },
   },
@@ -45,7 +45,8 @@ GC.trackConfig = {
     research: '研究',
   },
 
-  UNITS: { hours: '小時', count: '次' },
+  // 不用時數：沒有人會去數，月數可以從起訖月份自動算
+  UNITS: { months: '個月', count: '次' },
 
   SOURCES: { ai: 'AI 建議，非官方規定', rule: '官方規定', user: '自己新增' },
 

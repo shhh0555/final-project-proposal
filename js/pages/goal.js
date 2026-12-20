@@ -55,9 +55,11 @@ GC.pages.goal = {
           <div class="field"><label>${cfg.METRICS[x.metric].better === 'low' ? '目標（前幾 % 以內）' : '目標（至少）'}</label><input class="input" type="number" min="0" step="any" data-f="target" value="${esc(x.target)}"></div>`;
       }
       if (x.type === 'sum') {
-        return `<div class="field"><label>累積哪一類</label><select class="select" data-f="category">${options(cfg.CATEGORIES, x.category)}</select></div>
+        return `<fieldset class="picks field--full"><legend>累積哪幾類（可複選）</legend>
+            ${Object.entries(cfg.CATEGORIES).map(([k, v]) => `<label class="chk"><input type="checkbox" data-f="categories" value="${k}" ${x.categories.includes(k) ? 'checked' : ''}> ${esc(v)}</label>`).join('')}</fieldset>
           <div class="field"><label>目標</label><input class="input" type="number" min="0" step="any" data-f="target" value="${esc(x.target)}"></div>
-          <div class="field"><label>單位</label><select class="select" data-f="unit">${options(cfg.UNITS, x.unit)}</select></div>`;
+          <div class="field"><label>單位</label><select class="select" data-f="unit">${options(cfg.UNITS, x.unit)}</select>
+            <p class="hint">個月：用紀錄的起訖月份自動算</p></div>`;
       }
       return `<div class="field field--full"><label>${x.type === 'quality' ? '達成標準' : '要準備什麼'}</label><textarea class="input" rows="2" maxlength="160" data-f="criteria">${esc(x.criteria)}</textarea></div>`;
     }
@@ -165,7 +167,11 @@ GC.pages.goal = {
       const i = t.indicators.findIndex((x) => x.id === e.target.closest('[data-id]')?.dataset.id);
       if (!f || i < 0) return;
       const cur = t.indicators[i];
-      const val = f === 'target' ? num(e.target.value) : e.target.value;
+      let val = f === 'target' ? num(e.target.value) : e.target.value;
+      if (f === 'categories') {
+        val = [...e.target.closest('fieldset').querySelectorAll(':checked')].map((c) => c.value);
+        if (!val.length) { e.target.checked = true; return; }   // 至少要留一類
+      }
       // 改了標準，之前自己改判的結果就不適用了；AI 判定則由指紋自動標成過期
       const next = T.normalizeIndicator({ ...cur, [f]: val, override: ['criteria', 'type'].includes(f) ? null : cur.override }, 'user');
       if (!next) { e.target.value = cur.name; return; }
@@ -174,7 +180,7 @@ GC.pages.goal = {
       t.indicators[i] = wasRule ? { ...next, sourceUrl: '', sourceYear: '' } : { ...next, source: cur.source };
       app.saveTrack();
       if (wasRule || f === 'type' || f === 'metric') drawList();
-      else e.target.value = t.indicators[i][f] ?? '';
+      else if (f !== 'categories') e.target.value = t.indicators[i][f] ?? '';
     });
 
     $('#list').addEventListener('click', (e) => {

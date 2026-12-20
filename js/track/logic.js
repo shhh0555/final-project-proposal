@@ -16,7 +16,10 @@ window.GC = window.GC || {};
     if (!name) return null;
     let type = cfg.TYPES[raw.type] ? raw.type : 'quality';
     const metric = cfg.METRICS[raw.metric] ? raw.metric : null;
-    const category = cfg.CATEGORIES[raw.category] ? raw.category : null;
+    // 舊資料只有單一 category，一併轉成可複選的 categories
+    const picked = Array.isArray(raw.categories) ? raw.categories : [raw.category];
+    const categories = Object.keys(cfg.CATEGORIES).filter((k) => picked.includes(k));
+    const unitOk = !!cfg.UNITS[raw.unit];
     const target = raw.target == null || raw.target === '' ? null : Number(raw.target);
     const okTarget = Number.isFinite(target) && target > 0;
     const courseName = clean(raw.courseName ?? raw.course_name, 30);
@@ -26,7 +29,7 @@ window.GC = window.GC || {};
     if (source === 'ai') {
       if (type === 'manual') type = 'quality';
       if (type === 'number' && (!metric || !okTarget || target > cfg.METRICS[metric].max || (metric === 'course_score' && !courseName))) type = 'quality';
-      if (type === 'sum' && (!category || !okTarget)) type = 'quality';
+      if (type === 'sum' && (!categories.length || !unitOk || !okTarget)) type = 'quality';
     }
     if (type === 'quality' && !criteria) criteria = name;
     return {
@@ -35,9 +38,10 @@ window.GC = window.GC || {};
       type,
       metric: type === 'number' ? metric || 'semester_avg' : null,
       courseName: type === 'number' ? courseName : '',
-      category: type === 'sum' ? category || 'teaching' : null,
-      unit: type === 'sum' ? (cfg.UNITS[raw.unit] ? raw.unit : 'hours') : null,
-      target: ['number', 'sum'].includes(type) && okTarget ? target : null,
+      categories: type === 'sum' ? (categories.length ? categories : ['teaching']) : [],
+      unit: type === 'sum' ? (unitOk ? raw.unit : 'count') : null,
+      // 舊版的「小時」目標換不成月數或次數，清空讓使用者重填
+      target: okTarget && (type === 'number' || (type === 'sum' && raw.unit !== 'hours')) ? target : null,
       criteria,
       why: clean(raw.why, 100),
       source,
@@ -126,21 +130,31 @@ window.GC = window.GC || {};
     return { status: ok ? 'met' : 'gap', text: `你的紀錄：${shown}，${ok ? '已達標' : gapText}`, recordIds: [rec.id] };
   }
 
-  function evalSum(ind, records) {
+  // 列出一筆經歷涵蓋的月份；沒填結束代表進行中，算到這個月
+  function monthsOf(r, today) {
+    if (!r.start) return [];
+    const idx = (m) => { const [y, mo] = m.split('-').map(Number); return y * 12 + mo - 1; };
+    const now = today.getFullYear() * 12 + today.getMonth();
+    const from = idx(r.start);
+    const to = Math.min(r.end ? idx(r.end) : now, now);
+    return Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
+  }
+
+  function evalSum(ind, records, today) {
     if (ind.target == null) return { status: 'todo', text: '還沒設定目標數字，回「目標」頁補上' };
-    const list = records.filter((r) => isExp(r) && r.category === ind.category);
-    const total = round(list.reduce((s, r) => s + (ind.unit === 'count' ? 1 : Number(r.hours) || 0), 0));
+    const list = records.filter((r) => isExp(r) && ind.categories.includes(r.category));
+    const names = ind.categories.map((k) => cfg.CATEGORIES[k]).join('、');
+    if (!list.length) return { status: 'nodata', text: `還沒有「${names}」類的紀錄`, total: 0 };
+    // 同一個月做兩件事只算一個月
+    const total = ind.unit === 'count' ? list.length : new Set(list.flatMap((r) => monthsOf(r, today))).size;
     const unit = cfg.UNITS[ind.unit];
-    const cat = cfg.CATEGORIES[ind.category];
-    if (!list.length) return { status: 'nodata', text: `還沒有「${cat}」類的紀錄`, total };
-    const ids = list.map((r) => r.id);
-    const noHours = ind.unit === 'hours' ? list.filter((r) => !(Number(r.hours) > 0)).length : 0;
-    const tail = noHours ? `（有 ${noHours} 筆沒填時數，沒算進去）` : '';
-    if (total >= ind.target) return { status: 'met', text: `累積 ${total} ${unit}，已達標${tail}`, total, recordIds: ids };
+    const undated = ind.unit === 'months' ? list.filter((r) => !r.start).length : 0;
+    const tail = undated ? `（有 ${undated} 筆沒填開始月份，沒算進去）` : '';
+    const ok = total >= ind.target;
     return {
-      status: total > 0 ? 'partial' : 'nodata',
-      text: `累積 ${total} ${unit}，還差 ${round(ind.target - total)} ${unit}${tail}`,
-      total, recordIds: ids,
+      status: ok ? 'met' : total > 0 ? 'partial' : 'nodata',
+      text: `${names}累積 ${total} ${unit}，${ok ? '已達標' : `還差 ${round(ind.target - total)} ${unit}`}${tail}`,
+      total, recordIds: list.map((r) => r.id),
     };
   }
 
@@ -154,7 +168,7 @@ window.GC = window.GC || {};
 
   function evaluate(ind, records, courses = [], today = new Date()) {
     if (ind.type === 'number') return { by: 'program', ...evalNumber(ind, records, courses, today) };
-    if (ind.type === 'sum') return { by: 'program', ...evalSum(ind, records) };
+    if (ind.type === 'sum') return { by: 'program', ...evalSum(ind, records, today) };
     if (ind.type === 'manual') {
       return { by: 'user', status: ind.done ? 'met' : 'prepare', text: ind.done ? '你已標記完成' : ind.criteria || '完成後自己打勾' };
     }
@@ -174,8 +188,7 @@ window.GC = window.GC || {};
   }
 
   function recordText(r) {
-    const hours = Number(r.hours) > 0 ? `${r.hours} 小時` : '';
-    return [r.title, r.role, cfg.CATEGORIES[r.category], hours, r.detail].filter(Boolean).join('｜');
+    return [r.title, r.role, cfg.CATEGORIES[r.category], r.detail].filter(Boolean).join('｜');
   }
 
   function aiRecords(records) {
@@ -250,7 +263,6 @@ window.GC = window.GC || {};
       if (r.value == null || r.value < 0 || r.value > m.max) return `數值要在 0 到 ${m.max} 之間`;
     } else {
       if (!r.title) return '請填名稱';
-      if (r.hours != null && (r.hours < 0 || r.hours > 10000)) return '時數要在 0 到 10000 之間';
       if (r.end && r.start && r.end < r.start) return '結束月份比開始還早';
     }
     for (const d of [r.start, r.end]) {
@@ -267,7 +279,7 @@ window.GC = window.GC || {};
       ? { ...base, kind: 'score', metric: raw.metric, value: n(raw.value) }
       : {
         ...base, kind: 'exp', category: cfg.CATEGORIES[raw.category] ? raw.category : 'project',
-        role: clean(raw.role, 40), hours: n(raw.hours), detail: clean(raw.detail, cfg.DETAIL_MAX),
+        role: clean(raw.role, 40), detail: clean(raw.detail, cfg.DETAIL_MAX),
       };
     return validateRecord(r) ? null : r;
   }

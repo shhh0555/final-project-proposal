@@ -5,7 +5,7 @@ const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const DEFAULT_ORIGIN = 'https://shhh0555.github.io';
 
 const METRICS = ['semester_avg', 'overall_avg', 'gpa', 'rank_pct', 'rank_last', 'course_score', 'toefl', 'ielts', 'toeic', 'none'];
-const CATEGORIES = ['teaching', 'service', 'intern', 'club', 'contest', 'project', 'learning', 'research', 'none'];
+const CATEGORIES = ['teaching', 'service', 'intern', 'club', 'contest', 'project', 'learning', 'research'];
 const str = { type: 'string' };
 const obj = (properties) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
 const list = (items) => ({ type: 'array', items });
@@ -18,11 +18,11 @@ const TASKS = {
 1. 拆成 4 到 6 個互不重複的指標，要涵蓋目標裡的每個面向，不要加入目標沒提到的方向。
 2. type 只能是：
    - number：有明確分數或排名，必須選一個 metric（不能是 none）並給 target。單科分數用 course_score，並在 course_name 寫科目。
-   - sum：靠時數或次數累積，必須選一個 category（不能是 none）、unit（hours 或 count）並給 target。
+   - sum：靠持續時間或次數累積，categories 選 1 到 3 個真正相關的類別，unit 選 months（持續幾個月）或 count（幾次），並給 target。不要用時數，學生不會去數。
    - quality：要看做了什麼、做到什麼程度。在 criteria 寫出看經歷描述就能判斷的具體標準，例如「至少一件公開作品，並說明自己負責的部分」，不要寫「具備良好能力」。
 3. 至少 2 個 quality。目標沒有提到成績或語言時，不要硬加 number。
 4. target 要是大學四年內做得到的合理數字。你不知道任何學校的正式規定，不可以說某個數字是官方門檻。
-5. 用不到的欄位：metric、category、unit 填 none，course_name、criteria 填空字串，target 填 null。
+5. 用不到的欄位：metric、unit 填 none，categories 填空陣列，course_name、criteria 填空字串，target 填 null。
 6. why 用一句話說明這個指標對應目標的哪個部分。
 7. goal 是亂打的字、和大學生活無關，或空泛到無法拆（例如「變厲害」）時，status 填 unclear、indicators 給空陣列，message 用一句話問使用者最需要補充的資訊。其他情況 status 填 ok，message 填空字串。
 一律用繁體中文，語氣像學長姐。name 不超過 20 字。`,
@@ -34,8 +34,8 @@ const TASKS = {
         type: { type: 'string', enum: ['number', 'sum', 'quality'] },
         metric: { type: 'string', enum: METRICS },
         course_name: str,
-        category: { type: 'string', enum: CATEGORIES },
-        unit: { type: 'string', enum: ['hours', 'count', 'none'] },
+        categories: list({ type: 'string', enum: CATEGORIES }),
+        unit: { type: 'string', enum: ['months', 'count', 'none'] },
         target: { type: ['number', 'null'] },
         criteria: str,
         why: str,

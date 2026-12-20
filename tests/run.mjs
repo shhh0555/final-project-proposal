@@ -49,13 +49,25 @@ await test('成績試算的預估值最多只算部分達成', () => {
 });
 
 console.log('累積型');
-await test('只加總同一類，沒填時數會提醒', () => {
-  const r = T.evaluate(ind({ type: 'sum', category: 'teaching', unit: 'hours', target: 60 }),
-    [exp({ category: 'teaching', hours: 32 }), exp({ category: 'teaching' }), exp({ category: 'club', hours: 100 })], [], now);
-  assert.equal(r.status, 'partial');
-  assert.match(r.text, /還差 28 小時.*1 筆沒填時數/);
+const sum = (x) => ind({ type: 'sum', ...x });
+await test('月數從起訖月份自動算，重疊只算一次，沒填月份會提醒', () => {
+  const r = T.evaluate(sum({ categories: ['teaching'], unit: 'months', target: 12 }), [
+    exp({ category: 'teaching', start: '2026-01', end: '2026-04' }), exp({ category: 'teaching', start: '2026-03', end: '2026-06' }),
+    exp({ category: 'teaching' }), exp({ category: 'club', start: '2025-01', end: '2025-12' })], [], now);
+  assert.equal(r.total, 6);
+  assert.match(r.text, /還差 6 個月.*1 筆沒填開始月份/);
 });
-await test('0.1 + 0.2 不會出現浮點數尾巴', () => assert.match(T.evaluate(ind({ type: 'sum', category: 'project', unit: 'hours', target: 1 }), [exp({ hours: 0.1 }), exp({ hours: 0.2 })], [], now).text, /累積 0\.3 小時，還差 0\.7/));
+await test('進行中算到這個月，未來的月份不算', () => {
+  const i = sum({ categories: ['club'], unit: 'months', target: 9 });
+  assert.equal(T.evaluate(i, [exp({ category: 'club', start: '2026-11' })], [], now).total, 2);
+  assert.equal(T.evaluate(i, [exp({ category: 'club', start: '2026-12', end: '2027-06' })], [], now).total, 1);
+});
+await test('可以同時累積多個類別', () => assert.equal(T.evaluate(sum({ categories: ['teaching', 'service'], unit: 'count', target: 2 }), [exp({ category: 'teaching' }), exp({ category: 'service' }), exp({ category: 'club' })], [], now).status, 'met'));
+await test('舊資料的單一類別會保留，時數目標清空重填', () => {
+  const i = sum({ category: 'service', unit: 'hours', target: 60 });
+  assert.deepEqual([...i.categories], ['service']);
+  assert.equal(i.target, null);
+});
 
 console.log('AI 拆解的整理');
 await test('超過上限截斷、重複去除', () => {
@@ -65,7 +77,7 @@ await test('超過上限截斷、重複去除', () => {
 await test('AI 給了算不出來的數字型，降級成質性', () => {
   const r = T.fromAI({ indicators: [
     { name: 'a', type: 'number', metric: 'none', target: 80 }, { name: 'b', type: 'number', metric: 'toefl', target: 900 },
-    { name: 'c', type: 'sum', category: 'none', target: 5 }, { name: 'd', type: 'number', metric: 'course_score', course_name: '', target: 70 }] });
+    { name: 'c', type: 'sum', categories: [], unit: 'count', target: 5 }, { name: 'd', type: 'number', metric: 'course_score', course_name: '', target: 70 }] });
   assert.deepEqual([...r.map((x) => x.type)], ['quality', 'quality', 'quality', 'quality']);
 });
 await test('格式壞掉會丟錯，不會讓畫面壞掉', () => { assert.throws(() => T.fromAI({})); assert.throws(() => T.fromAI(null)); });
@@ -92,7 +104,7 @@ await test('送給 AI 的內容不含目標原文和成績', () => {
 console.log('輸入與備份');
 await test('不合理的輸入會被擋', () => {
   for (const r of [{ kind: 'score', metric: 'toefl', value: 121 }, { kind: 'score', metric: 'toefl', value: null },
-    { kind: 'exp', title: '' }, { kind: 'exp', title: 'a', hours: -1 }, { kind: 'exp', title: 'a', start: '2026-13' },
+    { kind: 'exp', title: '' }, { kind: 'exp', title: 'a', start: '2026-13' },
     { kind: 'exp', title: 'a', start: '2026-05', end: '2026-01' }]) assert.ok(T.validateRecord(r), JSON.stringify(r));
 });
 await test('備份還原後結果一樣', () => {

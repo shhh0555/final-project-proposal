@@ -27,7 +27,7 @@ GC.pages.home = {
       <h2>誰負責判斷</h2>
       <div class="courses">
         <div class="card"><h3>AI 負責理解</h3><p class="sub">把目標拆成指標，判斷經歷有沒有符合標準，而且一定要引用你的紀錄。</p></div>
-        <div class="card"><h3>程式負責計算</h3><p class="sub">分數、排名、時數都由程式算，也會檢查 AI 引用的內容是不是真的。</p></div>
+        <div class="card"><h3>程式負責計算</h3><p class="sub">分數、排名、累積月數都由程式算，也會檢查 AI 引用的內容是不是真的。</p></div>
         <div class="card"><h3>你負責決定</h3><p class="sub">每個指標和判定都可以改。AI 的建議不是官方規定。</p></div>
       </div>`;
 
