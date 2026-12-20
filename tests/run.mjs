@@ -48,6 +48,11 @@ await test('成績試算的預估值最多只算部分達成', () => {
   assert.equal(st(ind({ type: 'number', metric: 'semester_avg', target: 90 }), [], courses), 'gap');
 });
 
+await test('只有成績類目標需要成績試算', () => {
+  assert.equal(T.needsGrade(ind({ type: 'number', metric: 'rank_pct', target: 50 })), true);
+  assert.equal(T.needsGrade(ind({ type: 'number', metric: 'toefl', target: 72 })), false);
+});
+
 console.log('累積型');
 const sum = (x) => ind({ type: 'sum', ...x });
 await test('月數從起訖月份自動算，重疊只算一次，沒填月份會提醒', () => {

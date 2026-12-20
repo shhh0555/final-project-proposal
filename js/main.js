@@ -11,6 +11,7 @@ window.GC = window.GC || {};
     save() { storage.save(app.state); },
     saveTrack() {
       document.getElementById('save-warning').hidden = trackStore.save(app.track);
+      showCalc();
     },
     go(route) { location.hash = `#/${route}`; },
     reset() {
@@ -21,6 +22,12 @@ window.GC = window.GC || {};
     },
   };
   GC.app = app;
+
+  // 目標需要成績時才出現成績試算；已經填過科目的人也要找得到自己的資料
+  function showCalc() {
+    document.getElementById('nav-calc').hidden =
+      !app.track.indicators.some(GC.track.needsGrade) && !app.state.courses.length;
+  }
 
   const step = (key, title) => ({ title, render: GC.steps[key].render, nav: 'calc' });
   const routes = {
@@ -63,6 +70,7 @@ window.GC = window.GC || {};
     document.getElementById('progress').innerHTML =
       stepNo > 0 ? GC.components.progressBar(stepNo, app.state.progress.maxStep) : '';
 
+    showCalc();
     const nav = routes[key].nav || key;
     document.querySelectorAll('.site-nav a').forEach((a) => {
       if (a.getAttribute('href') === `#/${nav}`) a.setAttribute('aria-current', 'page');
@@ -76,7 +84,7 @@ window.GC = window.GC || {};
     old.replaceWith(view);
     routes[key].render(view, app);
 
-    document.title = `${routes[key].title}｜大學歷程紀錄站`;
+    document.title = `${routes[key].title}｜大學目標設定與行動紀錄`;
     window.scrollTo(0, 0);
   }
 

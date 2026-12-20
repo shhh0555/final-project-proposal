@@ -34,6 +34,9 @@ GC.trackConfig = {
     toeic: { label: 'TOEIC 聽讀', unit: '分', better: 'high', pick: 'best', max: 990, lang: true },
   },
 
+  // 這些項目和在校成績有關，目標用到時才提供成績試算
+  GRADE_METRICS: ['semester_avg', 'overall_avg', 'gpa', 'rank_pct', 'rank_last', 'course_score'],
+
   CATEGORIES: {
     teaching: '教學',
     service: '志工服務',

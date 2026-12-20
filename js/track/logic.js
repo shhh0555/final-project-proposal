@@ -73,6 +73,8 @@ window.GC = window.GC || {};
     return GC.rules.filter((r) => t.includes(r.needs) && r.words.some((w) => t.includes(w)));
   }
 
+  const needsGrade = (ind) => ind.type === 'number' && cfg.GRADE_METRICS.includes(ind.metric);
+
   const isExp = (r) => r.kind === 'exp';
 
   // 找出數字型指標要用的那筆成績
@@ -285,7 +287,7 @@ window.GC = window.GC || {};
   }
 
   GC.track = {
-    normalizeIndicator, fromAI, fromRule, matchRules, evaluate, summarize, recordText, aiRecords,
+    needsGrade,    normalizeIndicator, fromAI, fromRule, matchRules, evaluate, summarize, recordText, aiRecords,
     buildJudgeRequest, checkJudgement, fingerprint, validateRecord, normalizeRecord,
   };
 })();

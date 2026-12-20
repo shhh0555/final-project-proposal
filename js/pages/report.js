@@ -17,7 +17,9 @@ GC.pages.report = {
       const quotes = (res.evidence || []).map((e) => `<blockquote class="quote">${esc(e.quote)}<cite>${esc(e.title)}</cite></blockquote>`).join('');
       const goal = ind.type === 'quality' ? `標準：${esc(ind.criteria)}` : '';
       let control = '';
-      if (ind.type === 'manual') {
+      if (T.needsGrade(ind) && res.status !== 'met') {
+        control = '<a class="btn btn--small" href="#/calc">試算這學期要考幾分</a>';
+      } else if (ind.type === 'manual') {
         control = `<label class="chk"><input type="checkbox" data-done ${ind.done ? 'checked' : ''}> 我準備好了</label>`;
       } else if (ind.type === 'quality') {
         const opt = (v, text) => `<option value="${v}" ${(ind.override || '') === v ? 'selected' : ''}>${text}</option>`;
