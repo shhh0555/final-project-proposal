@@ -33,9 +33,9 @@ GC.pages.records = {
         <div class="tabs">${tab('exp', '經歷')}${tab('score', '成績或檢定')}</div>
         <div class="grid-2">
         ${kind === 'exp' ? `
-          <div class="field"><label for="title">名稱</label><input class="input" id="title" name="title" maxlength="60" placeholder="例如 偏鄉小學課輔" value="${esc(r.title)}"></div>
+          <div class="field"><label for="title">名稱</label><input class="input" id="title" name="title" maxlength="60" placeholder="例如 租屋通勤地圖" value="${esc(r.title)}"></div>
           <div class="field"><label for="category">類別</label><select class="select" id="category" name="category">${options(cfg.CATEGORIES, r.category || 'project')}</select></div>
-          <div class="field"><label for="role">你的角色</label><input class="input" id="role" name="role" maxlength="40" placeholder="例如 國語科老師" value="${esc(r.role)}"></div>
+          <div class="field"><label for="role">你的角色</label><input class="input" id="role" name="role" maxlength="40" placeholder="例如 資料分析" value="${esc(r.role)}"></div>
           ${month('start', '開始月份', r.start)}${month('end', '結束月份（進行中可空白）', r.end)}
           <div class="field field--full"><label for="detail">具體做了什麼</label>
             <textarea class="input" id="detail" name="detail" rows="3" maxlength="${cfg.DETAIL_MAX}" placeholder="做了什麼、用什麼方法、產出什麼結果">${esc(r.detail)}</textarea>

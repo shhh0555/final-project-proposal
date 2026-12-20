@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<!-- README 用的圖。改完用瀏覽器打開，把每個 figure 各存成一張 PNG -->
+<html lang="zh-Hant"><meta charset="utf-8"><title>README 圖表</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f5f2;color:#2b2a28;font:17px/1.5 -apple-system,"PingFang TC","Noto Sans TC",sans-serif}
+figure{margin:0 0 40px;padding:36px 40px;width:1200px;background:#f6f5f2}
+h2{font-size:25px;margin:0 0 24px}b{display:block;font-size:19px}small{font-size:15.5px;color:#68645d;display:block}
+.box{background:#fff;border:1.5px solid #cfcbc3;border-radius:10px;padding:14px 16px;text-align:center}
+.key{background:#e4e9eb;border-color:#5b6b73}.ai{background:#f3ebdf;border-color:#a07a4a}.good{background:#e6ede7;border-color:#5e7d64}
+.row{display:grid;gap:18px}.c3{grid-template-columns:repeat(3,1fr)}.c4{grid-template-columns:repeat(4,1fr)}.c2{grid-template-columns:1fr 1fr}
+.down{text-align:center;color:#68645d;font-size:17px;line-height:1.2;padding:11px 0}
+.legend{display:flex;gap:26px;margin-top:22px;font-size:15.5px;color:#68645d}.legend i{display:inline-block;width:16px;height:16px;border-radius:4px;border:1.5px solid;margin-right:7px;vertical-align:-2px}
+table{width:100%;border-collapse:separate;border-spacing:10px;table-layout:fixed;margin:-10px}
+td,th{border-radius:10px;padding:13px 12px;text-align:center;vertical-align:middle;font-size:16.5px}
+thead th{background:#5b6b73;color:#fff}tbody th{text-align:left;width:120px}td{background:#fff;border:1.5px solid #cfcbc3}
+td.no{background:transparent;border:1.5px dashed #dcd8d0;color:#a09c94}
+.side{display:grid;grid-template-columns:1fr 130px 270px 130px 190px;align-items:center}
+.arrow{text-align:center;font-size:15px;color:#68645d}.arrow span{display:block;font-size:24px;line-height:1.1;color:#8a867e}
+.zone{border:1.5px dashed #b9b4aa;border-radius:14px;padding:18px}.zone>p{margin:0 0 12px;color:#68645d;font-size:16px}
+</style>
+
+<figure id="concept">
+  <h2>概念圖：AI 理解，程式計算，人決定</h2>
+  <div class="box key"><b>一句大學目標</b><small>「畢業前成為懂空間資料、做得出 PropTech 作品的地政系學生」</small></div>
+  <div class="down">↓</div>
+  <div class="row c3">
+    <div class="box ai"><b>AI 拆解</b><small>沒有標準可查的目標</small></div>
+    <div class="box"><b>套用官方規定</b><small>雙主修、國際交換</small></div>
+    <div class="box"><b>自己新增</b><small>AI 和規定沒想到的</small></div>
+  </div>
+  <div class="down">↓　整理成同一種可以修改的指標　↓</div>
+  <div class="row c4">
+    <div class="box"><b>數字型</b><small>多益 800 分<br>程式比大小</small></div>
+    <div class="box"><b>累積型</b><small>做專案 12 個月<br>程式加總</small></div>
+    <div class="box ai"><b>質性型</b><small>完成公開作品<br>AI 判定，附引文</small></div>
+    <div class="box"><b>待辦型</b><small>備審資料、面談<br>自己打勾</small></div>
+  </div>
+  <div class="down">↓　和「我的紀錄」（經歷、成績、檢定）比對　↓</div>
+  <div class="row c2">
+    <div class="box key"><b>判定結果</b><small>達成、部分達成、還沒達標、證據不足，並說明原因</small></div>
+    <div class="box good"><b>下一步可以做什麼</b><small>檢定場次、備考資源、競賽計畫、交換準備、實習搜尋</small></div>
+  </div>
+  <div class="down">↺　做完之後回來補紀錄，再判定一次</div>
+  <div class="legend"><span><i style="background:#f3ebdf;border-color:#a07a4a"></i>有用到 AI</span><span><i style="background:#fff;border-color:#cfcbc3"></i>程式或自己處理</span></div>
+</figure>
+
+<figure id="flow">
+  <h2>使用流程：每一步由誰負責</h2>
+  <table>
+    <thead><tr><th style="width:120px;background:none"></th><th>1 寫目標</th><th>2 確認指標</th><th>3 填紀錄</th><th>4 看判定</th><th>5 做下一步</th></tr></thead>
+    <tbody>
+      <tr><th>我</th><td class="key">寫一句話<br>或選官方規定</td><td class="key">修改、刪除<br>或補上指標</td><td class="key">填經歷、成績、檢定</td><td class="key">檢查引文<br>不同意就改判</td><td class="key">去做，再回來補紀錄</td></tr>
+      <tr><th>程式</th><td>少於 4 個字先提醒；提到已收錄的規定就建議套用</td><td>限制類型和項數，算不出來的改成質性型</td><td>存在瀏覽器，用起訖月份算月數</td><td>計算數字和累積量，核對 AI 的引文</td><td>從查證過的清單挑選，隱藏過期場次</td></tr>
+      <tr><th>AI</th><td class="ai">拆成最多 6 項<br>太模糊就反問</td><td class="no">不參與</td><td class="no">不參與</td><td class="ai">只判定質性型，必須引用原文</td><td class="ai">寫一句行動建議，從清單挑活動</td></tr>
+    </tbody>
+  </table>
+</figure>
+
+<figure id="architecture">
+  <h2>系統架構：API key 和個人資料分開放</h2>
+  <div class="side">
+    <div class="zone"><p>使用者的瀏覽器</p>
+      <div class="box"><b>網頁畫面</b><small>首頁、目標、紀錄、判定結果、成績試算</small></div>
+      <div class="down">↕</div>
+      <div class="box key"><b>判定與計算邏輯</b><small>整理指標、計算、核對引文、挑選建議</small></div>
+      <div class="down">↕</div>
+      <div class="row c2">
+        <div class="box"><b>個人紀錄</b><small>localStorage<br>可匯出備份</small></div>
+        <div class="box"><b>人工查證資料</b><small>官方規定<br>檢定場次、活動</small></div>
+      </div>
+    </div>
+    <div class="arrow">按下按鈕<br>才會送出<span>→</span><span>←</span>固定格式<br>的回覆</div>
+    <div class="box"><b>AI 中繼站</b><small>保管 API key<br>提示詞寫死在裡面<br>檢查來源和內容長度</small></div>
+    <div class="arrow"><span>⇄</span></div>
+    <div class="box ai"><b>Groq</b><small>gpt-oss-120b</small></div>
+  </div>
+</figure>
+</html>
