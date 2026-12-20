@@ -85,6 +85,11 @@ await test('AI 給了算不出來的數字型，降級成質性', () => {
     { name: 'c', type: 'sum', categories: [], unit: 'count', target: 5 }, { name: 'd', type: 'number', metric: 'course_score', course_name: '', target: 70 }] });
   assert.deepEqual([...r.map((x) => x.type)], ['quality', 'quality', 'quality', 'quality']);
 });
+await test('AI 把 GPA 3.5 填成百分制平均時，會改用 GPA 判定', () => {
+  const one = (target) => T.fromAI({ indicators: [{ name: '總平均', type: 'number', metric: 'overall_avg', target }] })[0];
+  assert.equal(one(3.5).metric, 'gpa');
+  assert.equal(one(80).metric, 'overall_avg');
+});
 await test('格式壞掉會丟錯，不會讓畫面壞掉', () => { assert.throws(() => T.fromAI({})); assert.throws(() => T.fromAI(null)); });
 
 console.log('AI 判定的查核');

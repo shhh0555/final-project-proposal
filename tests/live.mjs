@@ -1,10 +1,12 @@
 // 真 AI 測試：會用掉約 9 次 Groq 額度
-// 用法：node --env-file=../.env tests/live.mjs（.env 裡要有 GROQ_API_KEY）
+// 用法一：node --env-file=../.env tests/live.mjs（.env 裡要有 GROQ_API_KEY）
+// 用法二：先開 server.mjs，再執行 LIVE_URL=http://localhost:5173/api node tests/live.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
 import vm from 'node:vm';
 import worker from '../worker/worker.js';
 
-if (!process.env.GROQ_API_KEY) { console.log('找不到 GROQ_API_KEY，請先在 .env 加上這一行。'); process.exit(1); }
+const LIVE_URL = process.env.LIVE_URL || '';
+if (!LIVE_URL && !process.env.GROQ_API_KEY) { console.log('找不到 GROQ_API_KEY，請先在 .env 加上這一行。'); process.exit(1); }
 const ctx = vm.createContext({ console });
 ctx.window = ctx;
 for (const f of ['config', 'utils', 'calc', 'track/config', 'track/rules', 'track/logic', 'track/resources', 'track/suggest', 'storage', 'track/store', 'track/examples']) {
@@ -19,8 +21,10 @@ let failed = 0;
 
 async function call(path, body) {
   for (let i = 0; i < 2; i += 1) {
-    const r = await worker.fetch(new Request(`https://x.test/${path}`, { method: 'POST', headers: { Origin: origin }, body: JSON.stringify(body) }),
-      { GROQ_API_KEY: process.env.GROQ_API_KEY });
+    const init = { method: 'POST', body: JSON.stringify(body) };
+    const r = LIVE_URL
+      ? await fetch(`${LIVE_URL}/${path}`, { ...init, headers: { 'Content-Type': 'application/json', Origin: new URL(LIVE_URL).origin } })
+      : await worker.fetch(new Request(`https://x.test/${path}`, { ...init, headers: { Origin: origin } }), { GROQ_API_KEY: process.env.GROQ_API_KEY });
     const d = await r.json();
     if (r.ok) return d;
     if (d.error !== 'rate_limit' || i) throw new Error(d.error);

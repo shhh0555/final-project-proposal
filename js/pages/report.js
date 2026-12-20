@@ -68,7 +68,7 @@ GC.pages.report = {
       const sent = T.aiRecords(t.records).length;
 
       view.innerHTML = `
-        ${t.demo ? `<div class="alert alert--warn no-print">這是範例「${esc(t.demo)}」，人物虛構，AI 回覆是預先寫好的。</div>` : ''}
+        ${t.demo ? `<div class="alert alert--warn no-print">這是範例「${esc(t.demo)}」，人物虛構${s.results.some((x) => x.res.demo) ? '，AI 回覆是預先寫好的' : ''}。</div>` : ''}
         <header class="step-head gap-top"><h1>${esc(t.goal || '我的大學目標')}</h1></header>
         <div class="card verdict">
           <div class="kpi__value">${s.met} / ${s.total}<span class="kpi__unit">項達成</span></div>

@@ -15,7 +15,7 @@ window.GC = window.GC || {};
     const name = clean(raw.name, 40);
     if (!name) return null;
     let type = cfg.TYPES[raw.type] ? raw.type : 'quality';
-    const metric = cfg.METRICS[raw.metric] ? raw.metric : null;
+    let metric = cfg.METRICS[raw.metric] ? raw.metric : null;
     // 舊資料只有單一 category，一併轉成可複選的 categories
     const picked = Array.isArray(raw.categories) ? raw.categories : [raw.category];
     const categories = Object.keys(cfg.CATEGORIES).filter((k) => picked.includes(k));
@@ -28,6 +28,8 @@ window.GC = window.GC || {};
     // AI 給的條件算不出來時，降級成質性指標，不要硬算
     if (source === 'ai') {
       if (type === 'manual') type = 'quality';
+      // 平均是百分制；AI 給 3.5 這種數字時其實是 GPA，不改的話誰都會達成
+      if (['semester_avg', 'overall_avg'].includes(metric) && okTarget && target <= cfg.METRICS.gpa.max) metric = 'gpa';
       if (type === 'number' && (!metric || !okTarget || target > cfg.METRICS[metric].max || (metric === 'course_score' && !courseName))) type = 'quality';
       if (type === 'sum' && (!categories.length || !unitOk || !okTarget)) type = 'quality';
     }

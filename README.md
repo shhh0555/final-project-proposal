@@ -10,6 +10,14 @@
 
 適合正在規劃大學生活、準備申請雙主修或交換，或要整理經歷的大學生。
 
+## 畫面
+
+| AI 拆解目標 | AI 判定，必須引用原文 |
+| --- | --- |
+| ![拆解結果](docs/screenshots/1-split-result.png) | ![判定結果](docs/screenshots/5-judge-met.png) |
+
+以上是真的 AI 回覆，測試紀錄在 [docs/live-test.md](docs/live-test.md)。
+
 ## 設計原則：AI 理解，程式計算，人決定
 
 | 指標類型 | 例子 | 誰判定 |
@@ -70,6 +78,7 @@ node --env-file=../.env server.mjs
 ```
 node tests/run.mjs                        # 邏輯與中繼站，不連真的 AI
 node --env-file=../.env tests/live.mjs    # 真 AI，9 個情境
+# 網站已經開著時：LIVE_URL=http://localhost:5173/api node tests/live.mjs
 ```
 
 ## 資料與隱私
@@ -82,6 +91,7 @@ node --env-file=../.env tests/live.mjs    # 真 AI，9 個情境
 - AI 只能根據使用者寫的文字判斷，無法確認經歷的真實性。
 - 延伸建議的清單要人工更新，目前查證於 2026-12-20。
 - 求職平台只開啟搜尋頁，不會把職缺抓進網站。
+- 同一筆紀錄重新判定，AI 有時會給出不同結果（例如達成變成部分達成），所以保留引文和自行改判。
 - 免費 AI 額度有每分鐘和每天的上限。
 
 ## 技術
