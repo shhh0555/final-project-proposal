@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>大學歷程紀錄站</title>
+<meta name="description" content="用一句話寫下大學目標，AI 拆成指標，再對照你的紀錄，看還缺什麼。">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/layout.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/track.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header__inner">
+      <a class="site-header__brand" href="#/">大學歷程紀錄站</a>
+      <nav class="site-nav" aria-label="主選單">
+        <a class="site-header__link" href="#/goal">目標</a>
+        <a class="site-header__link" href="#/records">紀錄</a>
+        <a class="site-header__link" href="#/report">判定結果</a>
+        <a class="site-header__link" href="#/calc">成績試算</a>
+        <a class="site-header__link" href="#/about">說明</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="alert" id="save-warning" hidden>瀏覽器不讓本站存檔（可能是私密視窗或空間已滿），關掉分頁資料就會不見。請到「判定結果」下載備份。</div>
+    <div id="progress"></div>
+    <div id="view"></div>
+  </main>
+
+  <footer class="site-footer">
+    試算與判定結果僅供參考，請以學校規定和授課老師說明為準。資料存在你的瀏覽器；只有按下 AI 按鈕時，目標或經歷才會送出。
+  </footer>
+
+  <!-- 用一般 script（非 module），雙擊 index.html 就能直接打開；順序不能亂 -->
+  <script src="js/config.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/calc.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/components/progress-bar.js"></script>
+  <script src="js/components/kpi-card.js"></script>
+  <script src="js/components/status-tag.js"></script>
+  <script src="js/components/course-card.js"></script>
+  <script src="js/steps/welcome.js"></script>
+  <script src="js/steps/setup.js"></script>
+  <script src="js/steps/courses.js"></script>
+  <script src="js/steps/items.js"></script>
+  <script src="js/steps/result.js"></script>
+  <script src="js/steps/about.js"></script>
+  <script src="js/track/config.js"></script>
+  <script src="js/track/rules.js"></script>
+  <script src="js/track/logic.js"></script>
+  <script src="js/track/store.js"></script>
+  <script src="js/track/ai.js"></script>
+  <script src="js/track/examples.js"></script>
+  <script src="js/pages/home.js"></script>
+  <script src="js/pages/goal.js"></script>
+  <script src="js/pages/records.js"></script>
+  <script src="js/pages/report.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

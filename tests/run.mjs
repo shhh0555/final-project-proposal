@@ -1,0 +1,175 @@
+// 邏輯測試與中繼站測試：node tests/run.mjs（不需要 API key，也不會連到真的 AI）
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+import worker from '../worker/worker.js';
+
+const ctx = vm.createContext({ console });
+ctx.window = ctx;
+for (const f of ['config', 'utils', 'calc', 'track/config', 'track/rules', 'track/logic', 'storage', 'track/store', 'track/examples']) {
+  vm.runInContext(readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8'), ctx);
+}
+const { GC } = ctx;
+const T = GC.track;
+let pass = 0;
+let fail = 0;
+async function test(name, fn) {
+  try { await fn(); pass += 1; console.log('  ok ', name); } catch (e) { fail += 1; console.log('FAIL ', name, '\n     ', e.message); }
+}
+const ind = (x, s = 'user') => T.normalizeIndicator({ name: 'x', ...x }, s);
+const score = (metric, value, start = '2026-06', title = '') => T.normalizeRecord({ kind: 'score', metric, value, start, title });
+const exp = (x) => T.normalizeRecord({ kind: 'exp', category: 'project', title: '專案', ...x });
+const now = new Date(2026, 11, 20);
+const st = (i, r, c) => T.evaluate(i, r, c, now).status;
+
+console.log('數字型');
+await test('剛好等於門檻算達成', () => assert.equal(st(ind({ type: 'number', metric: 'overall_avg', target: 75 }), [score('overall_avg', 75)]), 'met'));
+await test('差一點會算出差距', () => assert.match(T.evaluate(ind({ type: 'number', metric: 'overall_avg', target: 75 }), [score('overall_avg', 74.6)], [], now).text, /還差 0\.4 分/));
+await test('排名是越小越好', () => {
+  const i = ind({ type: 'number', metric: 'rank_pct', target: 50 });
+  assert.equal(st(i, [score('rank_pct', 38)]), 'met');
+  assert.equal(st(i, [score('rank_pct', 51)]), 'gap');
+});
+await test('歷年排名和前一學期排名不會混用', () => assert.equal(st(ind({ type: 'number', metric: 'rank_last', target: 50 }), [score('rank_pct', 10)]), 'nodata'));
+await test('平均取最新，檢定取最好', () => {
+  assert.equal(st(ind({ type: 'number', metric: 'semester_avg', target: 80 }), [score('semester_avg', 90, '2025-06'), score('semester_avg', 70, '2026-06')]), 'gap');
+  assert.equal(st(ind({ type: 'number', metric: 'toefl', target: 72 }), [score('toefl', 90, '2026-01'), score('toefl', 60, '2026-06')]), 'met');
+});
+await test('過期的檢定只算部分達成', () => assert.equal(st(ind({ type: 'number', metric: 'toefl', target: 72 }), [score('toefl', 90, '2024-01')]), 'partial'));
+await test('單科：「程式設計一」對得到「程式設計一（資管）」，對不到「程式設計二」', () => {
+  const i = ind({ type: 'number', metric: 'course_score', courseName: '程式設計一', target: 70 });
+  assert.equal(st(i, [score('course_score', 80, '2026-06', '程式設計一（資管）')]), 'met');
+  assert.equal(st(i, [score('course_score', 80, '2026-06', '程式設計二')]), 'nodata');
+});
+await test('成績試算的預估值最多只算部分達成', () => {
+  const courses = [{ id: 'a', name: '微積分', credits: 3, items: [{ weight: 100, score: 85, type: 'exam', released: false }] }];
+  assert.equal(st(ind({ type: 'number', metric: 'semester_avg', target: 80 }), [], courses), 'partial');
+  assert.equal(st(ind({ type: 'number', metric: 'semester_avg', target: 90 }), [], courses), 'gap');
+});
+
+console.log('累積型');
+await test('只加總同一類，沒填時數會提醒', () => {
+  const r = T.evaluate(ind({ type: 'sum', category: 'teaching', unit: 'hours', target: 60 }),
+    [exp({ category: 'teaching', hours: 32 }), exp({ category: 'teaching' }), exp({ category: 'club', hours: 100 })], [], now);
+  assert.equal(r.status, 'partial');
+  assert.match(r.text, /還差 28 小時.*1 筆沒填時數/);
+});
+await test('0.1 + 0.2 不會出現浮點數尾巴', () => assert.match(T.evaluate(ind({ type: 'sum', category: 'project', unit: 'hours', target: 1 }), [exp({ hours: 0.1 }), exp({ hours: 0.2 })], [], now).text, /累積 0\.3 小時，還差 0\.7/));
+
+console.log('AI 拆解的整理');
+await test('超過上限截斷、重複去除', () => {
+  const many = Array.from({ length: 10 }, (_, i) => ({ name: `指標${i % 8}`, type: 'quality', criteria: 'c' }));
+  assert.equal(T.fromAI({ indicators: many }).length, 6);
+});
+await test('AI 給了算不出來的數字型，降級成質性', () => {
+  const r = T.fromAI({ indicators: [
+    { name: 'a', type: 'number', metric: 'none', target: 80 }, { name: 'b', type: 'number', metric: 'toefl', target: 900 },
+    { name: 'c', type: 'sum', category: 'none', target: 5 }, { name: 'd', type: 'number', metric: 'course_score', course_name: '', target: 70 }] });
+  assert.deepEqual([...r.map((x) => x.type)], ['quality', 'quality', 'quality', 'quality']);
+});
+await test('格式壞掉會丟錯，不會讓畫面壞掉', () => { assert.throws(() => T.fromAI({})); assert.throws(() => T.fromAI(null)); });
+
+console.log('AI 判定的查核');
+const q = ind({ type: 'quality', criteria: '有作品' });
+const recs = [exp({ title: '唐詩分析', detail: '用 Python 統計 300 首唐詩。' })];
+const judge = (r) => T.checkJudgement({ results: [{ id: 'I1', reason: 'r', missing: 'm', ...r }] }, [q], recs)[q.id];
+await test('引用正確就接受，全形半形和標點不影響', () => assert.equal(judge({ verdict: 'met', evidence: [{ record_id: 'R1', quote: '用Python統計300首唐詩' }] }).status, 'met'));
+await test('捏造引文會被改判', () => assert.equal(judge({ verdict: 'met', evidence: [{ record_id: 'R1', quote: '榮獲全國首獎' }] }).status, 'nodata'));
+await test('引用不存在的紀錄會被改判', () => assert.equal(judge({ verdict: 'met', evidence: [{ record_id: 'R9', quote: '用 Python' }] }).status, 'nodata'));
+await test('沒附證據會被改判', () => assert.equal(judge({ verdict: 'partial', evidence: [] }).status, 'nodata'));
+await test('AI 漏掉的指標維持待判定', () => assert.equal(Object.keys(T.checkJudgement({ results: [] }, [q], recs)).length, 0));
+await test('紀錄改過，舊判定標成過時', () => {
+  const j = { ...q, ai: judge({ verdict: 'met', evidence: [{ record_id: 'R1', quote: '300 首唐詩' }] }) };
+  assert.equal(T.evaluate(j, recs, [], now).stale, false);
+  assert.equal(T.evaluate(j, [...recs, exp({ title: '新的' })], [], now).stale, true);
+});
+await test('送給 AI 的內容不含目標原文和成績', () => {
+  const body = JSON.stringify(T.buildJudgeRequest([q], [...recs, score('overall_avg', 77.7)]).payload);
+  assert.ok(!body.includes('77.7') && !body.includes('goal'));
+});
+
+console.log('輸入與備份');
+await test('不合理的輸入會被擋', () => {
+  for (const r of [{ kind: 'score', metric: 'toefl', value: 121 }, { kind: 'score', metric: 'toefl', value: null },
+    { kind: 'exp', title: '' }, { kind: 'exp', title: 'a', hours: -1 }, { kind: 'exp', title: 'a', start: '2026-13' },
+    { kind: 'exp', title: 'a', start: '2026-05', end: '2026-01' }]) assert.ok(T.validateRecord(r), JSON.stringify(r));
+});
+await test('備份還原後結果一樣', () => {
+  const a = GC.loadExample('chinese');
+  const b = GC.trackStore.migrate(JSON.parse(JSON.stringify(a)));
+  const f = (t) => T.summarize(t.indicators, t.records, [], now).results.map((x) => x.res.status).join();
+  assert.equal(f(a), f(b));
+});
+
+console.log('範例與規定');
+for (const [id, want] of [['chinese', 'partial,met,partial,partial,nodata'], ['mis', 'met,met,gap,prepare,met,partial'], ['ux', 'partial,met,nodata,nodata']]) {
+  await test(`範例 ${id}`, () => {
+    const t = GC.loadExample(id);
+    const s = T.summarize(t.indicators, t.records, [], now);
+    assert.equal(s.results.map((x) => x.res.status).join(), want);
+    assert.ok(s.results.every((x) => !x.res.stale && !x.res.note));
+  });
+}
+await test('每份規定都有來源，指標格式正確', () => GC.rules.forEach((r) => {
+  const list = T.fromRule(r);
+  assert.ok(/^https:\/\/.*nccu\.edu\.tw/.test(r.url) && r.year);
+  assert.equal(list.length, r.indicators.length);
+  assert.ok(list.every((x) => x.type !== 'number' || x.target));
+}));
+await test('目標文字對得到規定，且不亂配', () => {
+  assert.equal(T.matchRules('申請政大資管系雙主修')[0].id, 'd-mis');
+  assert.equal(T.matchRules('成為精通數位人文的中文系學生').length, 0);
+});
+
+console.log('成績試算');
+await test('學分加權平均與考試反推', () => {
+  const C = [
+    { id: 'a', credits: 3, items: [{ weight: 50, score: 70, type: 'exam', released: true }, { weight: 50, score: 80, type: 'exam', released: false }] },
+    { id: 'b', credits: 1, items: [{ weight: 100, score: 95, type: 'report', released: true }] },
+  ];
+  assert.equal(GC.calc.semesterAverage(C), 80);
+  assert.ok(Math.abs(GC.calc.solveExamScore(C, [], 80) - 80) < 1e-9);
+});
+
+console.log('中繼站（用假的 Groq）');
+let mode = 'ok';
+let sent = null;
+const fake = createServer(async (req, res) => {
+  let b = '';
+  for await (const c of req) b += c;
+  sent = { auth: req.headers.authorization, body: JSON.parse(b) };
+  if (mode === 'limit') { res.writeHead(429); res.end('{}'); return; }
+  if (mode === 'down') { res.writeHead(500); res.end('x'); return; }
+  res.writeHead(200, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify({ choices: [{ message: { content: mode === 'junk' ? '不是 JSON' : '{"status":"ok","message":"","indicators":[]}' } }] }));
+});
+await new Promise((r) => fake.listen(0, '127.0.0.1', r));
+const env = { GROQ_API_KEY: 'k', GROQ_URL: `http://127.0.0.1:${fake.address().port}`, ALLOWED_ORIGIN: 'https://a.test' };
+const hit = async (path, body, o = {}) => {
+  const r = await worker.fetch(new Request(`https://w.test/${path}`, { method: 'POST', headers: { Origin: o.origin || 'https://a.test' }, body: typeof body === 'string' ? body : JSON.stringify(body) }), o.env || env);
+  return [r.status, await r.json()];
+};
+const log = console.log;
+const quiet = async (fn) => { console.log = () => {}; try { return await fn(); } finally { console.log = log; } };
+await test('正常請求會帶 key 和固定格式', async () => {
+  assert.equal((await hit('decompose', { goal: '成為老師' }))[0], 200);
+  assert.equal(sent.auth, 'Bearer k');
+  assert.equal(sent.body.response_format.json_schema.strict, true);
+});
+await test('超長目標截到 200 字', async () => { await hit('decompose', { goal: '字'.repeat(900) }); assert.equal(JSON.parse(sent.body.messages[1].content).goal.length, 200); });
+await test('空目標、壞 JSON、型別不對都回 400', async () => {
+  for (const b of [{ goal: '  ' }, '{壞', 'null', { goal: 5 }]) assert.equal((await hit('decompose', b))[0], 400);
+  for (const b of [{ indicators: [], records: [] }, { indicators: 'x', records: {} }]) assert.equal((await hit('judge', b))[0], 400);
+});
+await test('別的網站不能用', async () => assert.equal((await hit('decompose', { goal: '成為老師' }, { origin: 'https://evil.test' }))[0], 403));
+await test('沒設定 key 會明講', async () => assert.deepEqual(await hit('decompose', { goal: '成為老師' }, { env: { ...env, GROQ_API_KEY: '' } }), [500, { error: 'no_key' }]));
+await test('額度用完、AI 掛掉、AI 亂回都有對應錯誤', async () => {
+  mode = 'limit'; assert.equal((await hit('decompose', { goal: '成為老師' }))[1].error, 'rate_limit');
+  mode = 'down'; assert.equal((await quiet(() => hit('decompose', { goal: '成為老師' })))[1].error, 'upstream');
+  mode = 'junk'; assert.equal((await quiet(() => hit('decompose', { goal: '成為老師' })))[1].error, 'upstream');
+});
+fake.close();
+
+console.log(`\n${pass} 項通過，${fail} 項失敗`);
+process.exitCode = fail ? 1 : 0;
