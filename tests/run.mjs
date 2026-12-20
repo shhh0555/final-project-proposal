@@ -113,14 +113,14 @@ await test('不合理的輸入會被擋', () => {
     { kind: 'exp', title: 'a', start: '2026-05', end: '2026-01' }]) assert.ok(T.validateRecord(r), JSON.stringify(r));
 });
 await test('備份還原後結果一樣', () => {
-  const a = GC.loadExample('chinese');
+  const a = GC.loadExample('proptech');
   const b = GC.trackStore.migrate(JSON.parse(JSON.stringify(a)));
   const f = (t) => T.summarize(t.indicators, t.records, [], now).results.map((x) => x.res.status).join();
   assert.equal(f(a), f(b));
 });
 
 console.log('範例與規定');
-for (const [id, want] of [['chinese', 'partial,met,partial,partial,nodata'], ['mis', 'met,met,gap,prepare,met,partial'], ['ux', 'partial,met,nodata,nodata']]) {
+for (const [id, want] of [['proptech', 'partial,met,partial,partial,nodata'], ['mis', 'met,met,gap,prepare,met,partial'], ['ux', 'partial,met,nodata,nodata']]) {
   await test(`範例 ${id}`, () => {
     const t = GC.loadExample(id);
     const s = T.summarize(t.indicators, t.records, [], now);
@@ -136,7 +136,7 @@ await test('每份規定都有來源，指標格式正確', () => GC.rules.forEa
 }));
 await test('目標文字對得到規定，且不亂配', () => {
   assert.equal(T.matchRules('申請政大資管系雙主修')[0].id, 'd-mis');
-  assert.equal(T.matchRules('成為精通數位人文的中文系學生').length, 0);
+  assert.equal(T.matchRules('成為懂數據分析的資管系學生').length, 0);
 });
 
 console.log('成績試算');

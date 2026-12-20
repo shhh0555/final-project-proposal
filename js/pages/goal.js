@@ -15,7 +15,7 @@ GC.pages.goal = {
 
     view.innerHTML = `
       <header class="step-head"><h1>目標</h1>
-        <p class="sub">寫得越具體，拆得越準。例如：「成為有教學經驗、懂數位人文的中文系學生」。</p></header>
+        <p class="sub">寫得越具體，拆得越準。例如：「畢業前成為懂空間資料、做得出 PropTech 作品的地政系學生」。</p></header>
       <div class="card">
         <div class="field">
           <label for="goal">用一句話寫下你的目標</label>
